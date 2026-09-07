@@ -13,4 +13,4 @@ messaging access.
 from .client import ApiError, Client, verify_webhook_signature
 
 __all__ = ["Client", "ApiError", "verify_webhook_signature"]
-__version__ = "0.1.0"
+__version__ = "0.1.1"

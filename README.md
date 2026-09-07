@@ -230,8 +230,8 @@ state = client.get_call_forwarding(line_handle)          # current + pending
 Conversations group the message history per contact:
 
 ```python
-convos = client.list_conversations(limit=20)
-msgs = client.list_conversation_messages(conversation_handle, limit=50)
+convos = client.list_conversations(per_page=20)
+msgs = client.list_conversation_messages(conversation_handle, per_page=50)
 client.mark_conversation_read(conversation_handle)
 ```
 
@@ -266,6 +266,7 @@ body. Always verify it:
 # Flask example. The raw body is required — re-serialized JSON differs
 # byte-for-byte.
 import json
+import os
 from flask import Flask, request, abort
 from sendimessage import verify_webhook_signature
 
@@ -355,3 +356,13 @@ Full HTTP-level reference: the [Postman collection](https://sendimessage.com/pos
 ## License
 
 [MIT](LICENSE)
+
+### Forcing SMS
+
+By default the Mac tries iMessage and falls back to SMS when Apple reports the number has no iMessage. Pass `service="sms"` to send a plain text message straight away (or `"imessage"` to insist on the default path):
+
+```python
+client.send_message("+15551234567", content="Your code is 1234", service="sms")
+```
+
+`client.me()` returns the user + company behind the key pair — the cheapest way to verify credentials.

@@ -12,6 +12,7 @@ import urllib.request
 from typing import Any, Optional, Sequence, Union
 
 DEFAULT_BASE_URL = "https://api.sendimessage.com/v1"
+__version__ = "0.1.1"
 
 
 class ApiError(Exception):
@@ -35,7 +36,9 @@ def verify_webhook_signature(secret: str, raw_body: Union[bytes, str], signature
     if isinstance(raw_body, str):
         raw_body = raw_body.encode()
     expected = hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, signature)
+    # Compare as bytes: compare_digest() raises on non-ASCII str input, and
+    # a malformed header must simply not verify.
+    return hmac.compare_digest(expected.encode(), signature.encode("utf-8", "replace"))
 
 
 class Client:
@@ -59,9 +62,12 @@ class Client:
         line_handle: Optional[str] = None,
         status_callback: Optional[str] = None,
         scheduled_at: Optional[str] = None,
+        service: Optional[str] = None,
     ) -> dict:
         """Queue a message; content is optional when media_url is set.
 
+        service: "sms" = plain text message, no iMessage attempt;
+        "imessage" = the default path (try iMessage, fall back to SMS).
         Returns the outbound payload with message_handle and status QUEUED.
         """
         return self._request(
@@ -74,8 +80,13 @@ class Client:
                 line_handle=line_handle,
                 status_callback=status_callback,
                 scheduled_at=scheduled_at,
+                service=service,
             ),
         )
+
+    def me(self) -> dict:
+        """The user + company behind these credentials (GET /me)."""
+        return self._request("GET", "/me")
 
     def get_status(self, message_handle: str) -> dict:
         return self._request("GET", "/status", query={"message_handle": message_handle})
@@ -250,13 +261,16 @@ class Client:
     ) -> Any:
         url = self.base_url + path
         if query:
-            url += "?" + urllib.parse.urlencode(query)
+            # Laravel's boolean rule accepts 1/0, not "True"/"False".
+            url += "?" + urllib.parse.urlencode(
+                {k: (int(v) if isinstance(v, bool) else v) for k, v in query.items()}
+            )
 
         headers = {
             "X-API-Key": self.api_key,
             "X-API-Secret": self.api_secret,
             "Accept": "application/json",
-            "User-Agent": "sendimessage-python/0.1.0",
+            "User-Agent": "sendimessage-python/" + __version__,
         }
         body = None
         if raw_body is not None:
